@@ -2,7 +2,8 @@
 
 import time
 import requests
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
+from collections import deque
 from .config import Config
 
 
@@ -22,6 +23,10 @@ class RiotAPI:
         "asia": "https://asia.api.riotgames.com",
     }
 
+    # Development API key limits
+    RATE_LIMIT_PER_SECOND = 20
+    RATE_LIMIT_PER_2_MINUTES = 100
+
     def __init__(self, api_key: Optional[str] = None, region: Optional[str] = None):
         """Initialize the Riot API client"""
         self.api_key = api_key or Config.RIOT_API_KEY
@@ -34,28 +39,88 @@ class RiotAPI:
             raise ValueError("API key is required")
 
         self.headers = {"X-Riot-Token": self.api_key}
-        self.last_request_time = 0
-        self.request_count = 0
+
+        # Track request timestamps for rate limiting
+        self.request_times_second: deque = deque()
+        self.request_times_2min: deque = deque()
 
     def _rate_limit(self):
-        """Simple rate limiting to avoid API throttling"""
+        """Advanced rate limiting to respect API limits"""
         current_time = time.time()
-        time_since_last_request = current_time - self.last_request_time
 
-        # Simple rate limiting: wait at least 0.05 seconds between requests
-        if time_since_last_request < 0.05:
-            time.sleep(0.05 - time_since_last_request)
+        # Clean up old timestamps
+        # Remove requests older than 1 second
+        while self.request_times_second and current_time - self.request_times_second[0] > 1:
+            self.request_times_second.popleft()
 
-        self.last_request_time = time.time()
+        # Remove requests older than 2 minutes
+        while self.request_times_2min and current_time - self.request_times_2min[0] > 120:
+            self.request_times_2min.popleft()
 
-    def _make_request(self, url: str) -> Dict[str, Any]:
-        """Make a request to the Riot API with rate limiting"""
-        self._rate_limit()
+        # Check if we need to wait for per-second limit
+        if len(self.request_times_second) >= self.RATE_LIMIT_PER_SECOND:
+            sleep_time = 1 - (current_time - self.request_times_second[0])
+            if sleep_time > 0:
+                print(f"Rate limit: waiting {sleep_time:.2f}s (per-second limit)")
+                time.sleep(sleep_time)
+                current_time = time.time()
+                # Clean up again after sleeping
+                while self.request_times_second and current_time - self.request_times_second[0] > 1:
+                    self.request_times_second.popleft()
 
-        response = requests.get(url, headers=self.headers)
-        response.raise_for_status()
+        # Check if we need to wait for 2-minute limit
+        if len(self.request_times_2min) >= self.RATE_LIMIT_PER_2_MINUTES:
+            sleep_time = 120 - (current_time - self.request_times_2min[0])
+            if sleep_time > 0:
+                print(f"Rate limit: waiting {sleep_time:.2f}s (2-minute limit)")
+                time.sleep(sleep_time)
+                current_time = time.time()
+                # Clean up again after sleeping
+                while self.request_times_2min and current_time - self.request_times_2min[0] > 120:
+                    self.request_times_2min.popleft()
 
-        return response.json()
+        # Record this request
+        self.request_times_second.append(current_time)
+        self.request_times_2min.append(current_time)
+
+    def _make_request(self, url: str, max_retries: int = 3) -> Dict[str, Any]:
+        """Make a request to the Riot API with rate limiting and retry logic"""
+        for attempt in range(max_retries):
+            self._rate_limit()
+
+            try:
+                response = requests.get(url, headers=self.headers)
+
+                # Handle rate limiting (429 status code)
+                if response.status_code == 429:
+                    retry_after = int(response.headers.get("Retry-After", 120))
+                    print(f"Rate limited by API. Waiting {retry_after} seconds...")
+                    time.sleep(retry_after)
+                    continue
+
+                response.raise_for_status()
+                return response.json()
+
+            except requests.exceptions.HTTPError as e:
+                if e.response.status_code == 429:
+                    # Already handled above, but just in case
+                    continue
+                elif attempt < max_retries - 1:
+                    wait_time = 2 ** attempt  # Exponential backoff
+                    print(f"Request failed (attempt {attempt + 1}/{max_retries}). Retrying in {wait_time}s...")
+                    time.sleep(wait_time)
+                else:
+                    raise
+
+            except requests.exceptions.RequestException as e:
+                if attempt < max_retries - 1:
+                    wait_time = 2 ** attempt
+                    print(f"Request error (attempt {attempt + 1}/{max_retries}). Retrying in {wait_time}s...")
+                    time.sleep(wait_time)
+                else:
+                    raise
+
+        raise Exception(f"Failed to make request after {max_retries} attempts")
 
     def get_account_by_riot_id(self, game_name: str, tag_line: str) -> Dict[str, Any]:
         """Get account information by Riot ID (game name + tag)"""
