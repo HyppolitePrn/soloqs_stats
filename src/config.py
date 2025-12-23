@@ -16,6 +16,10 @@ class Config:
     REGION = os.getenv("REGION", "euw1")
     PLATFORM = os.getenv("PLATFORM", "europe")
 
+    # Summoner Information
+    SUMMONER_NAME = os.getenv("SUMMONER_NAME")
+    SUMMONER_TAG = os.getenv("SUMMONER_TAG")
+
     # Data storage
     DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
 
@@ -30,6 +34,16 @@ class Config:
         if not cls.RIOT_API_KEY or cls.RIOT_API_KEY == "your_riot_api_key_here":
             raise ValueError(
                 "RIOT_API_KEY not set. Please add your API key to the .env file"
+            )
+
+        if not cls.SUMMONER_NAME or cls.SUMMONER_NAME == "your_summoner_name":
+            raise ValueError(
+                "SUMMONER_NAME not set. Please add your summoner name to the .env file"
+            )
+
+        if not cls.SUMMONER_TAG or cls.SUMMONER_TAG == "your_tag":
+            raise ValueError(
+                "SUMMONER_TAG not set. Please add your summoner tag to the .env file"
             )
 
         # Create data directory if it doesn't exist

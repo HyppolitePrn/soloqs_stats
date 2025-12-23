@@ -57,6 +57,11 @@ class RiotAPI:
 
         return response.json()
 
+    def get_account_by_riot_id(self, game_name: str, tag_line: str) -> Dict[str, Any]:
+        """Get account information by Riot ID (game name + tag)"""
+        url = f"{self.regional_url}/riot/account/v1/accounts/by-riot-id/{game_name}/{tag_line}"
+        return self._make_request(url)
+
     def get_summoner_by_name(self, summoner_name: str) -> Dict[str, Any]:
         """Get summoner information by summoner name"""
         url = f"{self.base_url}/lol/summoner/v4/summoners/by-name/{summoner_name}"
@@ -67,9 +72,34 @@ class RiotAPI:
         url = f"{self.base_url}/lol/summoner/v4/summoners/by-puuid/{puuid}"
         return self._make_request(url)
 
-    def get_match_history(self, puuid: str, count: int = 20) -> list[str]:
-        """Get match history for a summoner by PUUID"""
-        url = f"{self.regional_url}/lol/match/v5/matches/by-puuid/{puuid}/ids?count={count}"
+    def get_match_history(
+        self,
+        puuid: str,
+        count: int = 20,
+        start: int = 0,
+        start_time: Optional[int] = None,
+        end_time: Optional[int] = None,
+        queue: Optional[int] = None,
+    ) -> list[str]:
+        """Get match history for a summoner by PUUID
+
+        Args:
+            puuid: Player UUID
+            count: Number of matches to retrieve (max 100)
+            start: Start index
+            start_time: Epoch timestamp in seconds
+            end_time: Epoch timestamp in seconds
+            queue: Queue ID (420 for ranked solo/duo)
+        """
+        url = f"{self.regional_url}/lol/match/v5/matches/by-puuid/{puuid}/ids?count={count}&start={start}"
+
+        if start_time:
+            url += f"&startTime={start_time}"
+        if end_time:
+            url += f"&endTime={end_time}"
+        if queue:
+            url += f"&queue={queue}"
+
         return self._make_request(url)
 
     def get_match_details(self, match_id: str) -> Dict[str, Any]:
