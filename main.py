@@ -40,16 +40,21 @@ def main():
 
         # Get summoner info
         summoner = api.get_summoner_by_puuid(puuid)
-        print(f"Summoner Level: {summoner['summonerLevel']}")
+        print(f"Summoner Level: {summoner.get('summonerLevel', 'N/A')}")
 
-        # Get ranked info
-        league_entries = api.get_league_entries(summoner["id"])
-        for entry in league_entries:
-            if entry["queueType"] == "RANKED_SOLO_5x5":
-                print(
-                    f"Ranked Solo/Duo: {entry['tier']} {entry['rank']} - {entry['leaguePoints']} LP"
-                )
-                print(f"Record: {entry['wins']}W - {entry['losses']}L\n")
+        # Get ranked info (only if summoner ID is available)
+        summoner_id = summoner.get("id")
+        if summoner_id:
+            league_entries = api.get_league_entries(summoner_id)
+            for entry in league_entries:
+                if entry["queueType"] == "RANKED_SOLO_5x5":
+                    print(
+                        f"Ranked Solo/Duo: {entry['tier']} {entry['rank']} - {entry['leaguePoints']} LP"
+                    )
+                    print(f"Record: {entry['wins']}W - {entry['losses']}L\n")
+        else:
+            print("Note: Could not fetch ranked information (summoner ID not available)\n")
+            league_entries = []
 
         print(f"Fetching ranked solo/duo matches...")
 
