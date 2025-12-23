@@ -144,9 +144,9 @@ def main():
             print(f"   KDA: {champ.kda:.2f} ({champ.avg_kills:.1f}/{champ.avg_deaths:.1f}/{champ.avg_assists:.1f})")
             print(f"   CS/min: {champ.cs_per_min:.1f}")
 
-        # Export to Excel
+        # Export to Excel with matchup details
         output_file = Config.DATA_DIR / f"{Config.SUMMONER_NAME}_top_champions_{current_year}.xlsx"
-        analyzer.export_to_excel(output_file, top_champions, Config.SUMMONER_NAME, current_year)
+        analyzer.export_to_excel_with_matchups(output_file, top_champions, Config.SUMMONER_NAME, current_year)
 
         # Save raw match data to JSON
         json_file = Config.DATA_DIR / f"{Config.SUMMONER_NAME}_matches_{current_year}.json"
@@ -166,7 +166,8 @@ def main():
 
         print(f"\nRaw match data saved to: {json_file}")
         print(f"\n{'='*80}")
-        print(f"Analysis complete! Check the Excel file for detailed stats.")
+        print(f"Analysis complete! Multi-sheet Excel file created with matchup details.")
+        print(f"Each champion has its own sheet showing stats vs every opponent.")
         print(f"{'='*80}")
 
     except ValueError as e:
