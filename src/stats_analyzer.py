@@ -4,6 +4,15 @@ from typing import Dict, List, Any
 from collections import defaultdict
 import csv
 from pathlib import Path
+from datetime import datetime
+
+try:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+    OPENPYXL_AVAILABLE = True
+except ImportError:
+    OPENPYXL_AVAILABLE = False
 
 
 class ChampionStats:
@@ -168,3 +177,202 @@ class StatsAnalyzer:
                 writer.writerow(champion.to_dict())
 
         print(f"Stats exported to: {filepath}")
+
+    def export_to_excel(
+        self,
+        filepath: Path,
+        champions: List[ChampionStats],
+        summoner_name: str,
+        season_year: int,
+    ):
+        """Export champion statistics to beautifully formatted Excel file"""
+        if not OPENPYXL_AVAILABLE:
+            print("openpyxl not available. Falling back to CSV export.")
+            csv_path = filepath.with_suffix(".csv")
+            return self.export_to_csv(csv_path, champions)
+
+        if not champions:
+            print("No champion data to export")
+            return
+
+        # Create workbook
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Top Champions"
+
+        # Define colors
+        header_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
+        alt_row_fill = PatternFill(start_color="D9E1F2", end_color="D9E1F2", fill_type="solid")
+        white_fill = PatternFill(start_color="FFFFFF", end_color="FFFFFF", fill_type="solid")
+
+        # Define fonts
+        header_font = Font(name="Arial", size=12, bold=True, color="FFFFFF")
+        title_font = Font(name="Arial", size=16, bold=True, color="1F4E78")
+        data_font = Font(name="Arial", size=11)
+
+        # Define borders
+        thin_border = Border(
+            left=Side(style="thin"),
+            right=Side(style="thin"),
+            top=Side(style="thin"),
+            bottom=Side(style="thin"),
+        )
+
+        # Add title
+        ws.merge_cells("A1:J1")
+        title_cell = ws["A1"]
+        title_cell.value = f"{summoner_name} - Top Champions ({season_year} Season)"
+        title_cell.font = title_font
+        title_cell.alignment = Alignment(horizontal="center", vertical="center")
+        ws.row_dimensions[1].height = 30
+
+        # Add generation date
+        ws.merge_cells("A2:J2")
+        date_cell = ws["A2"]
+        date_cell.value = f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+        date_cell.font = Font(name="Arial", size=10, italic=True)
+        date_cell.alignment = Alignment(horizontal="center")
+        ws.row_dimensions[2].height = 20
+
+        # Headers
+        headers = [
+            "Champion",
+            "Games Played",
+            "Wins",
+            "Losses",
+            "Winrate %",
+            "Avg Kills",
+            "Avg Deaths",
+            "Avg Assists",
+            "KDA Ratio",
+            "CS/min",
+        ]
+
+        header_row = 4
+        for col_num, header in enumerate(headers, 1):
+            cell = ws.cell(row=header_row, column=col_num)
+            cell.value = header
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = Alignment(horizontal="center", vertical="center")
+            cell.border = thin_border
+
+        ws.row_dimensions[header_row].height = 25
+
+        # Data rows
+        for row_num, champion in enumerate(champions, start=header_row + 1):
+            stats = champion.to_dict()
+
+            # Determine row color (alternating)
+            row_fill = alt_row_fill if (row_num - header_row) % 2 == 0 else white_fill
+
+            # Champion name
+            cell = ws.cell(row=row_num, column=1, value=stats["champion_name"])
+            cell.font = Font(name="Arial", size=11, bold=True)
+            cell.fill = row_fill
+            cell.border = thin_border
+
+            # Games played
+            cell = ws.cell(row=row_num, column=2, value=stats["games_played"])
+            cell.font = data_font
+            cell.fill = row_fill
+            cell.alignment = Alignment(horizontal="center")
+            cell.border = thin_border
+
+            # Wins
+            cell = ws.cell(row=row_num, column=3, value=stats["wins"])
+            cell.font = data_font
+            cell.fill = row_fill
+            cell.alignment = Alignment(horizontal="center")
+            cell.border = thin_border
+
+            # Losses
+            cell = ws.cell(row=row_num, column=4, value=stats["losses"])
+            cell.font = data_font
+            cell.fill = row_fill
+            cell.alignment = Alignment(horizontal="center")
+            cell.border = thin_border
+
+            # Winrate with color coding
+            winrate = stats["winrate"]
+            cell = ws.cell(row=row_num, column=5, value=f"{winrate}%")
+            cell.font = data_font
+            cell.alignment = Alignment(horizontal="center")
+            cell.border = thin_border
+
+            # Color code winrate: green > 55%, yellow 45-55%, red < 45%
+            if winrate >= 55:
+                cell.fill = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")
+            elif winrate >= 45:
+                cell.fill = PatternFill(start_color="FFEB9C", end_color="FFEB9C", fill_type="solid")
+            else:
+                cell.fill = PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid")
+
+            # Avg Kills
+            cell = ws.cell(row=row_num, column=6, value=stats["avg_kills"])
+            cell.font = data_font
+            cell.fill = row_fill
+            cell.alignment = Alignment(horizontal="center")
+            cell.border = thin_border
+            cell.number_format = "0.00"
+
+            # Avg Deaths
+            cell = ws.cell(row=row_num, column=7, value=stats["avg_deaths"])
+            cell.font = data_font
+            cell.fill = row_fill
+            cell.alignment = Alignment(horizontal="center")
+            cell.border = thin_border
+            cell.number_format = "0.00"
+
+            # Avg Assists
+            cell = ws.cell(row=row_num, column=8, value=stats["avg_assists"])
+            cell.font = data_font
+            cell.fill = row_fill
+            cell.alignment = Alignment(horizontal="center")
+            cell.border = thin_border
+            cell.number_format = "0.00"
+
+            # KDA with color coding
+            kda = stats["kda"]
+            cell = ws.cell(row=row_num, column=9, value=kda)
+            cell.font = data_font
+            cell.alignment = Alignment(horizontal="center")
+            cell.border = thin_border
+            cell.number_format = "0.00"
+
+            # Color code KDA: green >= 3.0, yellow 2.0-3.0, red < 2.0
+            if kda >= 3.0:
+                cell.fill = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")
+            elif kda >= 2.0:
+                cell.fill = PatternFill(start_color="FFEB9C", end_color="FFEB9C", fill_type="solid")
+            else:
+                cell.fill = PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid")
+
+            # CS/min
+            cell = ws.cell(row=row_num, column=10, value=stats["cs_per_min"])
+            cell.font = data_font
+            cell.fill = row_fill
+            cell.alignment = Alignment(horizontal="center")
+            cell.border = thin_border
+            cell.number_format = "0.0"
+
+        # Adjust column widths
+        column_widths = {
+            "A": 20,  # Champion
+            "B": 15,  # Games Played
+            "C": 12,  # Wins
+            "D": 12,  # Losses
+            "E": 14,  # Winrate %
+            "F": 12,  # Avg Kills
+            "G": 13,  # Avg Deaths
+            "H": 13,  # Avg Assists
+            "I": 13,  # KDA Ratio
+            "J": 12,  # CS/min
+        }
+
+        for col, width in column_widths.items():
+            ws.column_dimensions[col].width = width
+
+        # Save workbook
+        wb.save(filepath)
+        print(f"Formatted Excel stats exported to: {filepath}")

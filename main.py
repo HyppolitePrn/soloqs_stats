@@ -56,15 +56,14 @@ def main():
             print("Note: Could not fetch ranked information (summoner ID not available)\n")
             league_entries = []
 
-        print(f"Fetching ranked solo/duo matches...")
+        print(f"Fetching ALL ranked solo/duo matches...")
 
-        # Fetch matches in batches (420 = ranked solo/duo queue)
+        # Fetch all matches in batches (420 = ranked solo/duo queue)
         all_match_ids = []
         batch_size = 100
         start_index = 0
-        max_matches = 500  # Reasonable limit to avoid too many API calls
 
-        while len(all_match_ids) < max_matches:
+        while True:
             print(f"Fetching matches {start_index} to {start_index + batch_size}...")
             match_ids = api.get_match_history(
                 puuid,
@@ -145,9 +144,9 @@ def main():
             print(f"   KDA: {champ.kda:.2f} ({champ.avg_kills:.1f}/{champ.avg_deaths:.1f}/{champ.avg_assists:.1f})")
             print(f"   CS/min: {champ.cs_per_min:.1f}")
 
-        # Export to CSV
-        output_file = Config.DATA_DIR / f"{Config.SUMMONER_NAME}_top_champions_{current_year}.csv"
-        analyzer.export_to_csv(output_file, top_champions)
+        # Export to Excel
+        output_file = Config.DATA_DIR / f"{Config.SUMMONER_NAME}_top_champions_{current_year}.xlsx"
+        analyzer.export_to_excel(output_file, top_champions, Config.SUMMONER_NAME, current_year)
 
         # Save raw match data to JSON
         json_file = Config.DATA_DIR / f"{Config.SUMMONER_NAME}_matches_{current_year}.json"
@@ -167,7 +166,7 @@ def main():
 
         print(f"\nRaw match data saved to: {json_file}")
         print(f"\n{'='*80}")
-        print(f"Analysis complete! Check the CSV file for detailed stats.")
+        print(f"Analysis complete! Check the Excel file for detailed stats.")
         print(f"{'='*80}")
 
     except ValueError as e:
